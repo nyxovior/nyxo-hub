@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>nyxo desk — Smart Search & Notes</title>
+  <title>nyxo desk — Workspace v0.2</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body {
@@ -11,29 +11,137 @@
       color: #e6edf3;
       min-height: 100vh;
       display: flex;
-      justify-content: center;
-      padding: 30px 16px;
     }
-    .container { width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 20px; }
+
+    /* Боковая панель заметок */
+    .sidebar {
+      width: 310px;
+      background: #161b22;
+      border-right: 1px solid #30363d;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      position: sticky;
+      top: 0;
+    }
+    .sidebar-header {
+      padding: 18px 16px;
+      border-bottom: 1px solid #30363d;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sidebar-header h2 { font-size: 1rem; color: #e6edf3; }
+    .notes-count {
+      background: #21262d;
+      color: #8b949e;
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 12px;
+      border: 1px solid #30363d;
+    }
+    .saved-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .note-item {
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.85rem;
+      position: relative;
+    }
+    .note-item-title {
+      font-weight: 600;
+      color: #79c0ff;
+      margin-bottom: 4px;
+      padding-right: 20px;
+    }
+    .note-item-text {
+      color: #c9d1d9;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .delete-note {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: #8b949e;
+      cursor: pointer;
+      font-size: 0.9rem;
+      padding: 2px 6px;
+    }
+    .delete-note:hover { color: #f85149; background: transparent; }
+
+    /* Быстрый черновик внизу сайдбара */
+    .scratchpad-box {
+      padding: 12px;
+      border-top: 1px solid #30363d;
+      background: #0d1117;
+    }
+    .scratchpad-box textarea {
+      width: 100%;
+      height: 90px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      color: #e6edf3;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      resize: none;
+      outline: none;
+    }
+    .scratchpad-box textarea:focus { border-color: #58a6ff; }
+
+    /* Основная рабочая область */
+    .main {
+      flex: 1;
+      padding: 28px 32px;
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
     header { display: flex; justify-content: space-between; align-items: center; }
-    h1 { font-size: 1.4rem; color: #58a6ff; }
-    .badge { font-size: 0.8rem; background: #161b22; border: 1px solid #30363d; padding: 4px 10px; border-radius: 20px; color: #8b949e; }
-    
-    /* Умная строка */
-    .search-box { display: flex; gap: 10px; }
-    input {
+    h1 { font-size: 1.5rem; color: #58a6ff; }
+    .badge { font-size: 0.8rem; background: #161b22; border: 1px solid #30363d; padding: 4px 10px; border-radius: 20px; color: #3fb950; }
+
+    /* Поисковая строка + переключатели с обратной стороны */
+    .search-wrapper {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: stretch;
+    }
+    .search-input-group {
+      flex: 1;
+      min-width: 260px;
+      display: flex;
+      gap: 8px;
+    }
+    input[type="text"] {
       flex: 1;
       background: #161b22;
       border: 1px solid #30363d;
       color: #fff;
-      padding: 14px 16px;
+      padding: 13px 16px;
       border-radius: 10px;
-      font-size: 1rem;
+      font-size: 0.95rem;
       outline: none;
-      transition: 0.2s;
     }
-    input:focus { border-color: #58a6ff; }
-    button {
+    input[type="text"]:focus { border-color: #58a6ff; }
+    .btn-primary {
       background: #238636;
       color: #fff;
       border: none;
@@ -41,115 +149,238 @@
       border-radius: 10px;
       font-weight: 600;
       cursor: pointer;
-      transition: 0.2s;
     }
-    button:hover { background: #2ea043; }
-    .btn-secondary { background: #21262d; border: 1px solid #30363d; padding: 8px 14px; font-size: 0.85rem; margin-top: 12px; }
-    .btn-secondary:hover { background: #30363d; }
+    .btn-primary:hover { background: #2ea043; }
 
-    /* Карточка результата */
+    /* Переключатели режимов (справа от поиска) */
+    .controls-panel {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      background: #161b22;
+      border: 1px solid #30363d;
+      padding: 6px;
+      border-radius: 10px;
+    }
+    .toggle-group {
+      display: flex;
+      background: #0d1117;
+      border-radius: 7px;
+      padding: 2px;
+    }
+    .toggle-btn {
+      background: transparent;
+      border: none;
+      color: #8b949e;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: 0.15s;
+    }
+    .toggle-btn.active {
+      background: #21262d;
+      color: #58a6ff;
+      font-weight: 600;
+    }
+
+    /* Карточка ответа */
     .card {
       background: #161b22;
       border: 1px solid #30363d;
       border-radius: 12px;
-      padding: 18px;
+      padding: 22px;
       display: none;
     }
     .card.active { display: block; }
-    .card h2 { font-size: 1.15rem; margin-bottom: 8px; color: #79c0ff; }
-    .card p { line-height: 1.5; color: #c9d1d9; font-size: 0.95rem; }
-    .calc-result { font-size: 1.6rem; font-weight: bold; color: #3fb950; }
-
-    /* Блокнот */
-    .notes-section { display: flex; flex-direction: column; gap: 8px; }
-    .notes-header { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; color: #8b949e; }
-    textarea {
-      width: 100%;
-      height: 220px;
-      background: #161b22;
-      border: 1px solid #30363d;
-      border-radius: 12px;
-      color: #e6edf3;
-      padding: 14px;
-      font-size: 0.95rem;
-      line-height: 1.5;
-      resize: vertical;
-      outline: none;
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
     }
-    textarea:focus { border-color: #58a6ff; }
+    .card h2 { font-size: 1.2rem; color: #79c0ff; }
+    .mode-tag {
+      font-size: 0.75rem;
+      color: #8b949e;
+      background: #0d1117;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid #30363d;
+    }
+    .card p { line-height: 1.6; color: #c9d1d9; font-size: 0.98rem; }
+    .calc-result { font-size: 1.7rem; font-weight: bold; color: #3fb950; }
+    .card-actions {
+      margin-top: 16px;
+      display: flex;
+      gap: 10px;
+    }
+    .btn-secondary {
+      background: #21262d;
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { background: #30363d; }
+
+    @media (max-width: 768px) {
+      body { flex-direction: column-reverse; }
+      .sidebar { width: 100%; height: auto; position: static; border-right: none; border-top: 1px solid #30363d; }
+      .main { padding: 20px 16px; }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
+
+  <!-- Боковая панель с сохранёнными заметками -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h2>📌 Заметки</h2>
+      <span class="notes-count" id="notesCount">0</span>
+    </div>
+    <div class="saved-list" id="savedList">
+      <!-- Сюда добавляются карточки -->
+    </div>
+    <div class="scratchpad-box">
+      <textarea id="quickPad" placeholder="Быстрый черновик (автосохранение)..."></textarea>
+    </div>
+  </aside>
+
+  <!-- Основная рабочая область -->
+  <main class="main">
     <header>
       <h1>nyxo desk ⚡</h1>
-      <span class="badge">v0.1 MVP</span>
+      <span class="badge">v0.2 Pro UI</span>
     </header>
 
-    <div class="search-box">
-      <input type="text" id="queryInput" placeholder="Введи термин (напр. Алгоритм) или пример (напр. 125 * 8)..." />
-      <button onclick="handleSearch()">Найти</button>
-    </div>
-
-    <div id="resultCard" class="card">
-      <h2 id="resTitle">Результат</h2>
-      <div id="resBody"></div>
-      <button class="btn-secondary" onclick="saveToNotes()">+ В заметки</button>
-    </div>
-
-    <div class="notes-section">
-      <div class="notes-header">
-        <span>📝 Быстрые заметки (автосохранение)</span>
-        <span id="saveStatus">Сохранено</span>
+    <!-- Поиск + переключатели с обратной стороны -->
+    <div class="search-wrapper">
+      <div class="search-input-group">
+        <input type="text" id="queryInput" placeholder="Термин или пример (напр. Нейрон или 45 * 12)..." />
+        <button class="btn-primary" onclick="handleSearch()">Найти</button>
       </div>
-      <textarea id="notesArea" placeholder="Пиши сюда что угодно или сохраняй ответы из поиска..."></textarea>
+
+      <div class="controls-panel">
+        <div class="toggle-group" id="lengthGroup">
+          <button class="toggle-btn active" data-val="short" onclick="setMode('length', 'short', this)">Кратко</button>
+          <button class="toggle-btn" data-val="full" onclick="setMode('length', 'full', this)">Подробно</button>
+        </div>
+        <div class="toggle-group" id="styleGroup">
+          <button class="toggle-btn active" data-val="simple" onclick="setMode('style', 'simple', this)">Простыми</button>
+          <button class="toggle-btn" data-val="science" onclick="setMode('style', 'science', this)">Научно</button>
+        </div>
+      </div>
     </div>
-  </div>
+
+    <!-- Карточка результата -->
+    <div id="resultCard" class="card">
+      <div class="card-top">
+        <h2 id="resTitle">Результат</h2>
+        <span class="mode-tag" id="resModeTag">Кратко · Простыми словами</span>
+      </div>
+      <div id="resBody"></div>
+      <div class="card-actions">
+        <button class="btn-secondary" onclick="saveCurrentNote()">+ Сохранить в боковую панель</button>
+        <button class="btn-secondary" onclick="copyResult()">Копировать текст</button>
+      </div>
+    </div>
+  </main>
 
   <script>
     const input = document.getElementById('queryInput');
     const card = document.getElementById('resultCard');
     const resTitle = document.getElementById('resTitle');
     const resBody = document.getElementById('resBody');
-    const notesArea = document.getElementById('notesArea');
-    const saveStatus = document.getElementById('saveStatus');
+    const resModeTag = document.getElementById('resModeTag');
+    const savedList = document.getElementById('savedList');
+    const notesCount = document.getElementById('notesCount');
+    const quickPad = document.getElementById('quickPad');
 
-    let currentResultText = '';
+    let modes = { length: 'short', style: 'simple' };
+    let lastRawExtract = '';
+    let lastTitle = '';
+    let currentFormattedText = '';
+    let savedNotes = JSON.parse(localStorage.getItem('nyxo_saved_notes') || '[]');
 
-    // Загрузка заметок при открытии
-    notesArea.value = localStorage.getItem('nyxo_notes') || '';
-
-    // Автосохранение заметок
-    notesArea.addEventListener('input', () => {
-      localStorage.setItem('nyxo_notes', notesArea.value);
-      saveStatus.textContent = 'Сохранено ✓';
+    // Инициализация черновика и списка заметок
+    quickPad.value = localStorage.getItem('nyxo_quickpad') || '';
+    quickPad.addEventListener('input', () => {
+      localStorage.setItem('nyxo_quickpad', quickPad.value);
     });
+    renderNotes();
 
-    // Поиск по Enter
     input.addEventListener('keypress', (e) => {
       if (e.key === 'Enter') handleSearch();
     });
+
+    function setMode(type, val, btn) {
+      modes[type] = val;
+      const parent = btn.parentElement;
+      parent.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      // Если ответ уже открыт — сразу переформатируем его на лету!
+      if (lastRawExtract) {
+        renderWikiText();
+      }
+    }
+
+    function formatText(text) {
+      let processed = text;
+
+      // Режим "Простыми словами": убираем сложные скобки с этимологией и ударения
+      if (modes.style === 'simple') {
+        processed = processed
+          .replace(/\s*\([^)]*(?:греч|лат|англ|фр|нем|произн|род\.|мн\. ч\.)[^)]*\)/gi, '')
+          .replace(/\s*\([^)]{25,}\)/g, '') // убираем громоздкие вставки в скобках
+          .replace(/[\u0301]/g, ''); // убираем знаки ударения
+      }
+
+      // Режим "Кратко": оставляем 1-2 первых предложения
+      if (modes.length === 'short') {
+        const sentences = processed.match(/[^.!?]+[.!?]+/g) || [processed];
+        processed = sentences.slice(0, 2).join(' ').trim();
+      }
+
+      return processed;
+    }
+
+    function renderWikiText() {
+      const lengthLabel = modes.length === 'short' ? 'Кратко' : 'Подробно';
+      const styleLabel = modes.style === 'simple' ? 'Простыми словами' : 'Научный стиль';
+      resModeTag.textContent = `${lengthLabel} · ${styleLabel}`;
+
+      const finalStr = formatText(lastRawExtract);
+      currentFormattedText = finalStr;
+      resBody.innerHTML = `<p>${finalStr}</p>`;
+    }
 
     async function handleSearch() {
       const q = input.value.trim();
       if (!q) return;
 
       card.classList.add('active');
+      lastRawExtract = '';
 
-      // Проверка: если это математический пример
+      // Проверка на калькулятор
       if (/^[0-9+\-*/().\s%^]+$/.test(q) && /[0-9]/.test(q)) {
         try {
           const calc = Function('"use strict";return (' + q.replace(/\^/g, '**') + ')')();
+          lastTitle = `Расчёт: ${q}`;
+          currentFormattedText = `${q} = ${calc}`;
           resTitle.textContent = '🧮 Калькулятор';
+          resModeTag.textContent = 'Точный расчёт';
           resBody.innerHTML = `<div class="calc-result">${q} = ${calc}</div>`;
-          currentResultText = `${q} = ${calc}`;
           return;
         } catch (e) {}
       }
 
-      // Иначе ищем в русской Википедии
-      resTitle.textContent = '🔍 Поиск в Википедии...';
-      resBody.innerHTML = '<p>Загружаю определение...</p>';
+      resTitle.textContent = '🔍 Ищу...';
+      resBody.innerHTML = '<p>Подбираю лучший ответ...</p>';
 
       try {
         const searchUrl = `https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&utf8=&format=json&origin=*`;
@@ -158,8 +389,7 @@
 
         if (!searchData.query.search.length) {
           resTitle.textContent = 'Ничего не найдено';
-          resBody.innerHTML = '<p>Попробуй переформулировать запрос или проверить орфографию.</p>';
-          currentResultText = '';
+          resBody.innerHTML = '<p>Попробуй написать слово иначе.</p>';
           return;
         }
 
@@ -168,20 +398,51 @@
         const summaryRes = await fetch(summaryUrl);
         const summaryData = await summaryRes.json();
 
-        resTitle.textContent = summaryData.title;
-        resBody.innerHTML = `<p>${summaryData.extract}</p>`;
-        currentResultText = `📌 ${summaryData.title}: ${summaryData.extract}`;
+        lastTitle = summaryData.title;
+        lastRawExtract = summaryData.extract;
+        resTitle.textContent = lastTitle;
+        renderWikiText();
       } catch (err) {
-        resTitle.textContent = 'Ошибка сети';
-        resBody.innerHTML = '<p>Не удалось связаться с Википедией.</p>';
+        resTitle.textContent = 'Ошибка соединения';
+        resBody.innerHTML = '<p>Не удалось загрузить данные.</p>';
       }
     }
 
-    function saveToNotes() {
-      if (!currentResultText) return;
-      notesArea.value += (notesArea.value ? '\n\n' : '') + currentResultText;
-      localStorage.setItem('nyxo_notes', notesArea.value);
-      saveStatus.textContent = 'Добавлено в заметки ✓';
+    function saveCurrentNote() {
+      if (!currentFormattedText) return;
+      savedNotes.unshift({
+        id: Date.now(),
+        title: lastTitle,
+        text: currentFormattedText
+      });
+      localStorage.setItem('nyxo_saved_notes', JSON.stringify(savedNotes));
+      renderNotes();
+    }
+
+    function deleteNote(id) {
+      savedNotes = savedNotes.filter(n => n.id !== id);
+      localStorage.setItem('nyxo_saved_notes', JSON.stringify(savedNotes));
+      renderNotes();
+    }
+
+    function renderNotes() {
+      notesCount.textContent = savedNotes.length;
+      if (!savedNotes.length) {
+        savedList.innerHTML = '<p style="color:#8b949e; font-size:0.85rem; text-align:center; margin-top:20px;">Пока пусто. Нажми «+ Сохранить» под ответом.</p>';
+        return;
+      }
+      savedList.innerHTML = savedNotes.map(n => `
+        <div class="note-item">
+          <button class="delete-note" onclick="deleteNote(${n.id})" title="Удалить">✕</button>
+          <div class="note-item-title">${n.title}</div>
+          <div class="note-item-text">${n.text}</div>
+        </div>
+      `).join('');
+    }
+
+    function copyResult() {
+      if (!currentFormattedText) return;
+      navigator.clipboard.writeText(currentFormattedText);
     }
   </script>
 </body>
