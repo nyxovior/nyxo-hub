@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>nyxo desk — Smart Search & Notes</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: #0d1117;
+      color: #e6edf3;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 30px 16px;
+    }
+    .container { width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 20px; }
+    header { display: flex; justify-content: space-between; align-items: center; }
+    h1 { font-size: 1.4rem; color: #58a6ff; }
+    .badge { font-size: 0.8rem; background: #161b22; border: 1px solid #30363d; padding: 4px 10px; border-radius: 20px; color: #8b949e; }
+    
+    /* Умная строка */
+    .search-box { display: flex; gap: 10px; }
+    input {
+      flex: 1;
+      background: #161b22;
+      border: 1px solid #30363d;
+      color: #fff;
+      padding: 14px 16px;
+      border-radius: 10px;
+      font-size: 1rem;
+      outline: none;
+      transition: 0.2s;
+    }
+    input:focus { border-color: #58a6ff; }
+    button {
+      background: #238636;
+      color: #fff;
+      border: none;
+      padding: 0 20px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    button:hover { background: #2ea043; }
+    .btn-secondary { background: #21262d; border: 1px solid #30363d; padding: 8px 14px; font-size: 0.85rem; margin-top: 12px; }
+    .btn-secondary:hover { background: #30363d; }
+
+    /* Карточка результата */
+    .card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      padding: 18px;
+      display: none;
+    }
+    .card.active { display: block; }
+    .card h2 { font-size: 1.15rem; margin-bottom: 8px; color: #79c0ff; }
+    .card p { line-height: 1.5; color: #c9d1d9; font-size: 0.95rem; }
+    .calc-result { font-size: 1.6rem; font-weight: bold; color: #3fb950; }
+
+    /* Блокнот */
+    .notes-section { display: flex; flex-direction: column; gap: 8px; }
+    .notes-header { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; color: #8b949e; }
+    textarea {
+      width: 100%;
+      height: 220px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      color: #e6edf3;
+      padding: 14px;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      resize: vertical;
+      outline: none;
+    }
+    textarea:focus { border-color: #58a6ff; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>nyxo desk ⚡</h1>
+      <span class="badge">v0.1 MVP</span>
+    </header>
+
+    <div class="search-box">
+      <input type="text" id="queryInput" placeholder="Введи термин (напр. Алгоритм) или пример (напр. 125 * 8)..." />
+      <button onclick="handleSearch()">Найти</button>
+    </div>
+
+    <div id="resultCard" class="card">
+      <h2 id="resTitle">Результат</h2>
+      <div id="resBody"></div>
+      <button class="btn-secondary" onclick="saveToNotes()">+ В заметки</button>
+    </div>
+
+    <div class="notes-section">
+      <div class="notes-header">
+        <span>📝 Быстрые заметки (автосохранение)</span>
+        <span id="saveStatus">Сохранено</span>
+      </div>
+      <textarea id="notesArea" placeholder="Пиши сюда что угодно или сохраняй ответы из поиска..."></textarea>
+    </div>
+  </div>
+
+  <script>
+    const input = document.getElementById('queryInput');
+    const card = document.getElementById('resultCard');
+    const resTitle = document.getElementById('resTitle');
+    const resBody = document.getElementById('resBody');
+    const notesArea = document.getElementById('notesArea');
+    const saveStatus = document.getElementById('saveStatus');
+
+    let currentResultText = '';
+
+    // Загрузка заметок при открытии
+    notesArea.value = localStorage.getItem('nyxo_notes') || '';
+
+    // Автосохранение заметок
+    notesArea.addEventListener('input', () => {
+      localStorage.setItem('nyxo_notes', notesArea.value);
+      saveStatus.textContent = 'Сохранено ✓';
+    });
+
+    // Поиск по Enter
+    input.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') handleSearch();
+    });
+
+    async function handleSearch() {
+      const q = input.value.trim();
+      if (!q) return;
+
+      card.classList.add('active');
+
+      // Проверка: если это математический пример
+      if (/^[0-9+\-*/().\s%^]+$/.test(q) && /[0-9]/.test(q)) {
+        try {
+          const calc = Function('"use strict";return (' + q.replace(/\^/g, '**') + ')')();
+          resTitle.textContent = '🧮 Калькулятор';
+          resBody.innerHTML = `<div class="calc-result">${q} = ${calc}</div>`;
+          currentResultText = `${q} = ${calc}`;
+          return;
+        } catch (e) {}
+      }
+
+      // Иначе ищем в русской Википедии
+      resTitle.textContent = '🔍 Поиск в Википедии...';
+      resBody.innerHTML = '<p>Загружаю определение...</p>';
+
+      try {
+        const searchUrl = `https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&utf8=&format=json&origin=*`;
+        const searchRes = await fetch(searchUrl);
+        const searchData = await searchRes.json();
+
+        if (!searchData.query.search.length) {
+          resTitle.textContent = 'Ничего не найдено';
+          resBody.innerHTML = '<p>Попробуй переформулировать запрос или проверить орфографию.</p>';
+          currentResultText = '';
+          return;
+        }
+
+        const topTitle = searchData.query.search[0].title;
+        const summaryUrl = `https://ru.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topTitle)}`;
+        const summaryRes = await fetch(summaryUrl);
+        const summaryData = await summaryRes.json();
+
+        resTitle.textContent = summaryData.title;
+        resBody.innerHTML = `<p>${summaryData.extract}</p>`;
+        currentResultText = `📌 ${summaryData.title}: ${summaryData.extract}`;
+      } catch (err) {
+        resTitle.textContent = 'Ошибка сети';
+        resBody.innerHTML = '<p>Не удалось связаться с Википедией.</p>';
+      }
+    }
+
+    function saveToNotes() {
+      if (!currentResultText) return;
+      notesArea.value += (notesArea.value ? '\n\n' : '') + currentResultText;
+      localStorage.setItem('nyxo_notes', notesArea.value);
+      saveStatus.textContent = 'Добавлено в заметки ✓';
+    }
+  </script>
+</body>
+</html>
