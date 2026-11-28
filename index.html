@@ -117,7 +117,7 @@
     h1 { font-size: 1.5rem; color: #58a6ff; }
     .badge { font-size: 0.8rem; background: #161b22; border: 1px solid #30363d; padding: 4px 10px; border-radius: 20px; color: #3fb950; }
 
-    /* Поисковая строка + переключатели */
+    /* Поисковая строка + переключатели с обратной стороны */
     .search-wrapper {
       display: flex;
       flex-wrap: wrap;
@@ -152,6 +152,7 @@
     }
     .btn-primary:hover { background: #2ea043; }
 
+    /* Переключатели режимов */
     .controls-panel {
       display: flex;
       gap: 8px;
@@ -199,6 +200,7 @@
       align-items: center;
       margin-bottom: 12px;
       gap: 10px;
+      flex-wrap: wrap;
     }
     .card h2 { font-size: 1.2rem; color: #79c0ff; }
     .mode-tag {
@@ -208,20 +210,10 @@
       padding: 3px 8px;
       border-radius: 6px;
       border: 1px solid #30363d;
-      white-space: nowrap;
     }
-    .card p, .card ul { line-height: 1.6; color: #c9d1d9; font-size: 0.98rem; }
-    .card ul { padding-left: 20px; margin-top: 6px; }
-    .calc-result { font-size: 1.7rem; font-weight: bold; color: #3fb950; }
-    .hint-box {
-      margin-top: 12px;
-      padding: 10px 12px;
-      background: #0d1117;
-      border-left: 3px solid #58a6ff;
-      border-radius: 6px;
-      font-size: 0.88rem;
-      color: #8b949e;
-    }
+    .card p { line-height: 1.6; color: #c9d1d9; font-size: 0.98rem; }
+    .calc-result { font-size: 1.7rem; font-weight: bold; color: #3fb950; margin-bottom: 8px; }
+    .calc-hint { font-size: 0.9rem; color: #8b949e; line-height: 1.5; }
     .card-actions {
       margin-top: 16px;
       display: flex;
@@ -263,9 +255,10 @@
   <main class="main">
     <header>
       <h1>nyxo desk ⚡</h1>
-      <span class="badge">v0.3 Smart Intent</span>
+      <span class="badge">v0.3 Smart Parser</span>
     </header>
 
+    <!-- Поиск + переключатели с обратной стороны -->
     <div class="search-wrapper">
       <div class="search-input-group">
         <input type="text" id="queryInput" placeholder="Напр.: чему равен корень 64, как найти корень, 45 * 12..." />
@@ -284,6 +277,7 @@
       </div>
     </div>
 
+    <!-- Карточка результата -->
     <div id="resultCard" class="card">
       <div class="card-top">
         <h2 id="resTitle">Результат</h2>
@@ -311,44 +305,7 @@
     let lastRawExtract = '';
     let lastTitle = '';
     let currentFormattedText = '';
-    let isCustomAnswer = false;
     let savedNotes = JSON.parse(localStorage.getItem('nyxo_saved_notes') || '[]');
-
-    // Мини-база алгоритмов и формул на запросы «как найти / вычислить...»
-    const howToGuides = [
-      {
-        keywords: ['корень', 'квадратный корень'],
-        title: 'Как найти квадратный корень числа',
-        simple: 'Квадратный корень из числа a — это такое неотрицательное число x, которое при умножении само на себя даёт a (x · x = a). Например, корень из 64 равен 8, потому что 8 · 8 = 64.',
-        science: 'Арифметическим квадратным корнем из неотрицательного числа a называется такое неотрицательное число b, квадрат которого равен a: b² = a, b ≥ 0.',
-        steps: [
-          'Подбери число, которое в квадрате даёт исходное (для табличных случаев: 4, 9, 16, 25, 36, 49, 64, 81, 100, 121, 144...).',
-          'Если число большое — разложи его на простые множители и вынеси пары одинаковых множителей за знак корня.',
-          'Для неточных значений используй калькулятор или метод подбора границ.'
-        ]
-      },
-      {
-        keywords: ['процент', 'проценты', 'процент от числа'],
-        title: 'Как найти процент от числа',
-        simple: 'Чтобы найти процент от числа, переведи проценты в десятичную дробь (подели на 100) и умножь на число. Например, 20% от 150 = 0,2 · 150 = 30.',
-        science: 'Процент от числа x вычисляется по формуле: P% от x = x · (P / 100).',
-        steps: [
-          'Раздели значение процента на 100.',
-          'Умножь полученную дробь на исходное число.'
-        ]
-      },
-      {
-        keywords: ['среднее арифметическое', 'среднее'],
-        title: 'Как найти среднее арифметическое',
-        simple: 'Сложи все числа вместе и раздели полученную сумму на количество этих чисел.',
-        science: 'Среднее арифметическое набора чисел x₁, x₂, ..., xₙ равно отношению их суммы к количеству элементов: (x₁ + x₂ + ... + xₙ) / n.',
-        steps: [
-          'Найди сумму всех чисел.',
-          'Посчитай, сколько всего чисел в наборе.',
-          'Подели сумму на их количество.'
-        ]
-      }
-    ];
 
     quickPad.value = localStorage.getItem('nyxo_quickpad') || '';
     quickPad.addEventListener('input', () => {
@@ -366,30 +323,30 @@
       parent.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
 
-      if (!isCustomAnswer && lastRawExtract) {
+      if (lastRawExtract) {
         renderWikiText();
-      } else if (isCustomAnswer && lastRawExtract) {
-        renderGuideAnswer(JSON.parse(lastRawExtract));
       }
     }
 
     function formatText(text) {
       let processed = text;
+
       if (modes.style === 'simple') {
         processed = processed
           .replace(/\s*\([^)]*(?:греч|лат|англ|фр|нем|произн|род\.|мн\. ч\.)[^)]*\)/gi, '')
           .replace(/\s*\([^)]{25,}\)/g, '')
           .replace(/[\u0301]/g, '');
       }
+
       if (modes.length === 'short') {
         const sentences = processed.match(/[^.!?]+[.!?]+/g) || [processed];
         processed = sentences.slice(0, 2).join(' ').trim();
       }
+
       return processed;
     }
 
     function renderWikiText() {
-      isCustomAnswer = false;
       const lengthLabel = modes.length === 'short' ? 'Кратко' : 'Подробно';
       const styleLabel = modes.style === 'simple' ? 'Простыми словами' : 'Научный стиль';
       resModeTag.textContent = `${lengthLabel} · ${styleLabel}`;
@@ -399,113 +356,131 @@
       resBody.innerHTML = `<p>${finalStr}</p>`;
     }
 
-    function renderGuideAnswer(guide) {
-      isCustomAnswer = true;
-      const styleLabel = modes.style === 'simple' ? 'Простыми словами' : 'Научно';
-      const lengthLabel = modes.length === 'short' ? 'Кратко' : 'Подробно';
-      resModeTag.textContent = `${lengthLabel} · ${styleLabel}`;
+    // Проверка словесных и символических математических запросов
+    function tryMathIntent(rawQuery) {
+      const q = rawQuery.toLowerCase().replace(',', '.').trim();
 
-      const baseText = modes.style === 'simple' ? guide.simple : guide.science;
-      const stepsHtml = modes.length === 'full' && guide.steps
-        ? `<ul>${guide.steps.map(s => `<li>${s}</li>`).join('')}</ul>`
-        : '';
-
-      currentFormattedText = `${guide.title}: ${baseText}` + (modes.length === 'full' && guide.steps ? ' Шаги: ' + guide.steps.join('; ') : '');
-      resBody.innerHTML = `<p>${baseText}</p>${stepsHtml}`;
-    }
-
-    function tryNaturalMath(q) {
-      const lower = q.toLowerCase();
-
-      // «чему равен/равняется/равно (квадратный) корень (из) 64»
-      const rootMatch = lower.match(/(?:квадратн\w*\s+)?корень(?:\s+из)?\s+(-?\d+(?:[.,]\d+)?)/);
-      if (rootMatch && (lower.includes('чему') || lower.includes('равн') || lower.includes('сколько') || lower.includes('вычисли') || !lower.includes('как'))) {
-        const num = parseFloat(rootMatch[1].replace(',', '.'));
-        if (num < 0) {
-          return { title: '🧮 Корень', html: `<p>В действительных числах квадратный корень из отрицательного числа (${num}) не извлекается.</p>`, plain: `Корень из ${num} не определён в действительных числах.` };
-        }
-        const val = Math.sqrt(num);
-        const formattedVal = Number.isInteger(val) ? val : Number(val.toFixed(6));
+      // 1. Кубический корень из числа
+      const cubeRootMatch = q.match(/(?:кубическ\w*\s+корен\w*|корен\w*\s+треть\w*\s+степен\w*|cbrt)\s*(?:из)?\s*(-?\d+(?:\.\d+)?)/);
+      if (cubeRootMatch) {
+        const num = parseFloat(cubeRootMatch[1]);
+        const ans = Math.cbrt(num);
+        const rounded = Math.round(ans * 1e6) / 1e6;
         return {
-          title: '🧮 Вычисление корня',
-          html: `<div class="calc-result">√${num} = ${formattedVal}</div><div class="hint-box">Проверка: ${formattedVal} × ${formattedVal} = ${num}</div>`,
-          plain: `√${num} = ${formattedVal}`
+          title: '🧮 Кубический корень',
+          tag: 'Вычисление',
+          main: `∛${num} = ${rounded}`,
+          hint: `Число ${rounded} при умножении само на себя 3 раза (${rounded} × ${rounded} × ${rounded}) даёт ${num}.`,
+          plain: `∛${num} = ${rounded}`
         };
       }
 
-      // «2 в степени 5»
-      const powMatch = lower.match(/(-?\d+(?:[.,]\d+)?)\s*(?:в\s+степени|\^)\s*(-?\d+(?:[.,]\d+)?)/);
+      // 2. Квадратный корень / корень из числа / √64
+      const sqrtMatch = q.match(/(?:√|квадратн\w*\s+корен\w*|корен\w*\s+квадратн\w*|корен\w*|sqrt)\s*(?:из)?\s*(\d+(?:\.\d+)?)/);
+      if (sqrtMatch) {
+        const num = parseFloat(sqrtMatch[1]);
+        const ans = Math.sqrt(num);
+        const rounded = Math.round(ans * 1e6) / 1e6;
+        return {
+          title: '🧮 Квадратный корень',
+          tag: 'Вычисление',
+          main: `√${num} = ${rounded}`,
+          hint: modes.style === 'simple'
+            ? `Ищем такое число, которое при умножении само на себя даст ${num}. Для ${num} это ${rounded}, ведь ${rounded} × ${rounded} = ${num}.`
+            : `Арифметический квадратный корень из неотрицательного числа ${num} равен ${rounded}, так как ${rounded}² = ${num}.`,
+          plain: `√${num} = ${rounded} (потому что ${rounded} × ${rounded} = ${num})`
+        };
+      }
+
+      // 3. "X в степени Y"
+      const powMatch = q.match(/(-?\d+(?:\.\d+)?)\s*(?:в\s+степени|\^)\s*(-?\d+(?:\.\d+)?)/);
       if (powMatch) {
-        const base = parseFloat(powMatch[1].replace(',', '.'));
-        const exp = parseFloat(powMatch[2].replace(',', '.'));
-        const res = Math.pow(base, exp);
+        const base = parseFloat(powMatch[1]);
+        const exp = parseFloat(powMatch[2]);
+        const ans = Math.pow(base, exp);
         return {
           title: '🧮 Возведение в степень',
-          html: `<div class="calc-result">${base}^${exp} = ${res}</div>`,
-          plain: `${base}^${exp} = ${res}`
+          tag: 'Вычисление',
+          main: `${base}^${exp} = ${ans}`,
+          hint: `Число ${base} умножается само на себя ${exp} раз.`,
+          plain: `${base}^${exp} = ${ans}`
         };
       }
 
-      // Обычные математические выражения «125 * 8»
-      if (/^[0-9+\-*/().\s%^]+$/.test(q) && /[0-9]/.test(q)) {
+      // 4. Обычные арифметические выражения
+      const cleanedExpr = q
+        .replace(/(?:чему\s+равн\w*|сколько\s+будет|посчитай|вычисли|найди)\s*/gi, '')
+        .replace(/×/g, '*')
+        .replace(/÷/g, '/')
+        .replace(/\^/g, '**')
+        .trim();
+
+      if (/^[0-9+\-*/().\s%]+$/.test(cleanedExpr) && /[0-9]/.test(cleanedExpr) && /[+\-*/%]/.test(cleanedExpr)) {
         try {
-          const calc = Function('"use strict";return (' + q.replace(/\^/g, '**') + ')')();
-          return {
-            title: '🧮 Калькулятор',
-            html: `<div class="calc-result">${q} = ${calc}</div>`,
-            plain: `${q} = ${calc}`
-          };
+          const calc = Function('"use strict";return (' + cleanedExpr + ')')();
+          if (typeof calc === 'number' && !Number.isNaN(calc) && Number.isFinite(calc)) {
+            return {
+              title: '🧮 Калькулятор',
+              tag: 'Точный расчёт',
+              main: `${cleanedExpr} = ${calc}`,
+              hint: '',
+              plain: `${cleanedExpr} = ${calc}`
+            };
+          }
         } catch (e) {}
       }
 
       return null;
     }
 
+    // Очистка запроса от лишних разговорных слов для поиска в Википедии
+    function cleanSearchQuery(rawQuery) {
+      let cleaned = rawQuery
+        .replace(/^(?:что\s+такое|кто\s+такой|кто\s+такая|что\s+значит|определение\s+(?:слова|термина)?|чему\s+равн\w*|сколько\s+будет|почему|зачем|как\s+работает|как\s+устроен\w*|как\s+найти)\s+/i, '')
+        .replace(/\?+$/g, '')
+        .trim();
+
+      // Если пользователь спрашивает "как найти корень", уточняем математический контекст
+      if (/^корен\w*$/i.test(cleaned)) {
+        cleaned = 'Квадратный корень';
+      }
+
+      return cleaned || rawQuery.trim();
+    }
+
     async function handleSearch() {
-      const q = input.value.trim();
-      if (!q) return;
+      const rawQ = input.value.trim();
+      if (!rawQ) return;
 
       card.classList.add('active');
       lastRawExtract = '';
-      isCustomAnswer = false;
 
-      // 1. Проверяем математику и вопросы «чему равно»
-      const mathAns = tryNaturalMath(q);
-      if (mathAns) {
-        lastTitle = mathAns.title;
-        currentFormattedText = mathAns.plain;
-        resTitle.textContent = mathAns.title;
-        resModeTag.textContent = 'Точный ответ';
-        resBody.innerHTML = mathAns.html;
+      // Сначала проверяем, не математический ли это запрос
+      const mathRes = tryMathIntent(rawQ);
+      if (mathRes) {
+        lastTitle = mathRes.title;
+        currentFormattedText = mathRes.plain;
+        resTitle.textContent = mathRes.title;
+        resModeTag.textContent = mathRes.tag;
+        resBody.innerHTML = `
+          <div class="calc-result">${mathRes.main}</div>
+          ${mathRes.hint ? `<div class="calc-hint">${mathRes.hint}</div>` : ''}
+        `;
         return;
       }
 
-      // 2. Проверяем вопросы «как найти / вычислить...» по нашей базе правил
-      const lower = q.toLowerCase();
-      if (lower.includes('как найти') || lower.includes('как вычислить') || lower.includes('как посчитать') || lower.includes('формула')) {
-        const matchedGuide = howToGuides.find(g => g.keywords.some(k => lower.includes(k)));
-        if (matchedGuide) {
-          lastTitle = matchedGuide.title;
-          lastRawExtract = JSON.stringify(matchedGuide);
-          resTitle.textContent = matchedGuide.title;
-          renderGuideAnswer(matchedGuide);
-          return;
-        }
-      }
-
-      // 3. Иначе ищем в Википедии
+      const searchTerm = cleanSearchQuery(rawQ);
       resTitle.textContent = '🔍 Ищу...';
-      resModeTag.textContent = 'Wikipedia';
-      resBody.innerHTML = '<p>Подбираю лучший ответ...</p>';
+      resBody.innerHTML = `<p>Ищу по запросу «${searchTerm}»...</p>`;
 
       try {
-        const searchUrl = `https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&utf8=&format=json&origin=*`;
+        const searchUrl = `https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(searchTerm)}&utf8=&format=json&origin=*`;
         const searchRes = await fetch(searchUrl);
         const searchData = await searchRes.json();
 
         if (!searchData.query.search.length) {
           resTitle.textContent = 'Ничего не найдено';
-          resBody.innerHTML = '<p>Попробуй написать запрос проще или другими словами.</p>';
+          resBody.innerHTML = '<p>Попробуй переформулировать запрос.</p>';
           return;
         }
 
